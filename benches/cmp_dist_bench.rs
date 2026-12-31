@@ -10,6 +10,7 @@ use apfp::analysis::adaptive_signum::{
     dd_add, dd_from, dd_signum, dd_square, dd_sub, gamma_from_ops,
 };
 use apfp::geometry::f64::{Coord, cmp_dist};
+use apfp::geometry::i8 as i8_types;
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use num_rational::BigRational;
 use num_traits::Signed;
@@ -262,6 +263,26 @@ fn bench_cmp_dist(c: &mut Criterion) {
         )
     });
 
+    // Setup function for random i8 points
+    let make_i8_setup = || {
+        let mut state = 0xfedcba9876543210u64;
+        move || {
+            let origin = i8_types::Coord::new(lcg_i8(&mut state), lcg_i8(&mut state));
+            let p = i8_types::Coord::new(lcg_i8(&mut state), lcg_i8(&mut state));
+            let q = i8_types::Coord::new(lcg_i8(&mut state), lcg_i8(&mut state));
+            (origin, p, q)
+        }
+    };
+
+    // apfp i8 with Coord
+    group.bench_function("apfp_i8_coord", |bencher| {
+        bencher.iter_batched(
+            make_i8_setup(),
+            |(origin, p, q)| black_box(i8_types::cmp_dist(&origin, &p, &q)),
+            batch_size,
+        )
+    });
+
     group.finish();
 }
 
@@ -272,4 +293,9 @@ fn lcg(state: &mut u64) -> f64 {
     *state = state.wrapping_mul(LCG_A).wrapping_add(LCG_C);
     let val = ((*state >> 32) as f64) / (u32::MAX as f64);
     (val * 2000.0) - 1000.0
+}
+
+fn lcg_i8(state: &mut u64) -> i8 {
+    *state = state.wrapping_mul(LCG_A).wrapping_add(LCG_C);
+    (*state >> 56) as i8
 }
